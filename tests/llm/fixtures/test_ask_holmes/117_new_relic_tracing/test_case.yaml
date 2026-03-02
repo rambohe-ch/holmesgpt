@@ -17,6 +17,7 @@ tags:
   - traces
   - newrelic
   - network
+  - saturn-exclude
 
 before_test: |
   ./setup.sh

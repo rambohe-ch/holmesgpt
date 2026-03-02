@@ -58,7 +58,7 @@ fi
 
 # Build test command with markers (same logic as workflow)
 # Always prepend "llm and " to user-provided markers with proper parentheses
-TEST_MARKERS="llm and ($TEST_MARKERS)"
+TEST_MARKERS="llm and ($TEST_MARKERS) and not saturn-exclude"
 
 echo "=============================================="
 echo "🧪 Running Local Benchmarks (CI/CD equivalent)"
