@@ -24,6 +24,7 @@ from holmes.core.tools import (
     YAMLToolset,
 )
 from holmes.plugins.toolsets import load_builtin_toolsets, load_toolsets_from_file
+from holmes.plugins.toolsets.mcp.toolset_mcp import RemoteMCPToolset
 
 
 # Custom exceptions for better error handling
@@ -696,9 +697,13 @@ class MockToolsetManager:
         """Configure builtin toolsets with custom definitions."""
         configured = []
 
-        # First, validate that all custom definitions reference existing toolsets
+        # Separate MCP toolsets (dynamically created, not in builtins) from regular overrides
+        mcp_toolsets = [d for d in custom_definitions if isinstance(d, RemoteMCPToolset)]
+        regular_definitions = [d for d in custom_definitions if not isinstance(d, RemoteMCPToolset)]
+
+        # Validate that all non-MCP custom definitions reference existing builtin toolsets
         builtin_names = {ts.name for ts in builtin_toolsets}
-        for definition in custom_definitions:
+        for definition in regular_definitions:
             if definition.name not in builtin_names:
                 raise RuntimeError(
                     f"Toolset '{definition.name}' referenced in toolsets.yaml does not exist. "
@@ -758,13 +763,13 @@ if [ "{{ kind }}" = "secret" ] || [ "{{ kind }}" = "secrets" ]; then echo "Not a
 
             # Apply custom configuration if available
             definition = next(
-                (d for d in custom_definitions if d.name == toolset.name), None
+                (d for d in regular_definitions if d.name == toolset.name), None
             )
             if definition:
                 # If there's a custom definition, use it to determine enabled state
                 toolset.config = definition.config
                 toolset.enabled = definition.enabled
-            elif custom_definitions:
+            elif regular_definitions or mcp_toolsets:
                 # toolsets.yaml exists (custom_definitions is non-empty) but this toolset isn't explicitly listed
                 # Disable it to ensure only explicitly enabled toolsets are loaded when toolsets.yaml is present
                 toolset.enabled = False
@@ -809,6 +814,21 @@ if [ "{{ kind }}" = "secret" ] || [ "{{ kind }}" = "secrets" ]; then echo "Not a
                 else:
                     # In MOCK mode, just set status to ENABLED for enabled toolsets
                     toolset.status = ToolsetStatusEnum.ENABLED
+
+        # MCP toolsets are new additions, not overrides of built-ins — add them directly
+        for mcp_toolset in mcp_toolsets:
+            if mcp_toolset.enabled:
+                toolset_mode = self._get_toolset_mode(mcp_toolset.name)
+                if toolset_mode == MockMode.LIVE or toolset_mode == MockMode.GENERATE:
+                    try:
+                        mcp_toolset.check_prerequisites()
+                    except Exception as e:
+                        raise RuntimeError(
+                            f"MCP Toolset '{mcp_toolset.name}' failed prerequisites check: {str(e)}"
+                        ) from e
+                else:
+                    mcp_toolset.status = ToolsetStatusEnum.ENABLED
+            configured.append(mcp_toolset)
 
         return configured
 

@@ -18,7 +18,25 @@ toolsets:
     enabled: false
   robusta:
     enabled: false
- 
+  mcp/local:
+    enabled: true
+    type: mcp
+    description: Local MCP server for support context retrieval
+    llm_instructions: |
+      ## When to use retrieve_support_context
+
+      You MUST call `retrieve_support_context` **before** drawing any conclusion whenever the user's question involves Kubernetes networking, including but not limited to:
+      - DNS resolution failures or timeouts (e.g. "cannot resolve", "nslookup failed", "dns error")
+      - NetworkPolicy misconfigurations blocking traffic
+      - Pod-to-pod or pod-to-service connectivity issues
+      - Ingress/egress traffic failures
+      - Service discovery problems (e.g. ClusterIP, headless services)
+      - CNI errors or network interface issues
+
+      Always call `retrieve_support_context` early in your investigation for these topics to retrieve relevant runbooks and troubleshooting knowledge before using other tools.
+    config:
+      url: "http://localhost:8080/mcp"
+      mode: "streamable-http"
   aks/core:
     enabled: false
   aks/node-health:
